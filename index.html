@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Green Guys — welk product past bij jou?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+
+/* ====================================================================
+   Green Guys — keuzetool (kiosk). Grote 2/3-knoppen, per stap.
+   Voorraad wordt geladen uit een CSV-bestand (zie knopje rechtsboven
+   op het beginscherm — bedoeld voor personeel, niet voor klanten).
+   Uitleg over het CSV-bestand staat helemaal onderaan dit bestand,
+   in de HTML-comment na </script>.
+   ==================================================================== */
+
+:root{
+  --bg: #E8E6DC;
+  --ink: #14180F;
+  --ink-soft: #40453A;
+  --paper: #F7F6F0;
+  --a-color: #0E6B57;
+  --a-tint: #AFE1D2;
+  --b-color: #9C5A0A;
+  --b-tint: #F4C77E;
+  --c-color: #5A2E68;
+  --c-tint: #D9B9E5;
+  --d-color: #A8391F;
+  --d-tint: #F0B49E;
+  --line: rgba(20,24,15,0.18);
+  --radius: 22px;
+}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:'Inter',-apple-system,sans-serif;
+  overscroll-behavior:none;
+  -webkit-user-select:none;user-select:none;
+}
+.stage{
+  position:relative;
+  min-height:100vh;
+  min-height:100dvh;
+  display:flex;
+  flex-direction:column;
+  padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);
+}
+.screen{
+  flex:1;
+  display:none;
+  flex-direction:column;
+  padding:30px 5vw 40px;
+  min-height:0;
+}
+.screen.active{display:flex;}
+
+/* ---------- topbar / trail ---------- */
+.topbar{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  padding-bottom:22px;
+}
+.back-btn{
+  font-family:'Inter',sans-serif;
+  font-weight:600;
+  font-size:15px;
+  color:var(--ink-soft);
+  background:transparent;
+  border:none;
+  cursor:pointer;
+  padding:8px 10px 8px 0;
+  flex-shrink:0;
+}
+.brand{
+  font-family:'Fraunces',serif;
+  font-weight:500;
+  font-size:15px;
+  letter-spacing:0.02em;
+  color:var(--ink-soft);
+  white-space:nowrap;
+}
+.trail{
+  flex:1;
+  display:flex;
+  gap:6px;
+  align-items:center;
+  justify-content:center;
+}
+.trail-dot{
+  width:9px;height:9px;border-radius:50%;
+  background:rgba(29,36,28,0.16);
+  transition:transform .25s ease;
+  flex-shrink:0;
+}
+.trail-dot.current{ background:var(--ink); transform:scale(1.25); }
+.trail-dot.done{ background:var(--ink-soft); }
+.counter{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:13px;
+  color:var(--ink-soft);
+  white-space:nowrap;
+  flex-shrink:0;
+}
+
+/* ---------- start / taal screen ---------- */
+#screen-start{justify-content:center;align-items:center;text-align:center;position:relative;}
+.gear-btn{
+  position:absolute;
+  top:calc(env(safe-area-inset-top,0) + 18px);
+  right:5vw;
+  width:44px;height:44px;
+  border-radius:50%;
+  border:1px solid var(--line);
+  background:var(--paper);
+  color:var(--ink-soft);
+  font-size:18px;
+  cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+}
+.stock-status{
+  position:absolute;
+  bottom:calc(env(safe-area-inset-bottom,0) + 14px);
+  left:0;right:0;
+  text-align:center;
+  font-size:11px;
+  color:var(--ink-soft);
+  opacity:0.75;
+  font-family:'IBM Plex Mono',monospace;
+}
+.start-eyebrow{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:13px;
+  letter-spacing:0.08em;
+  text-transform:uppercase;
+  color:var(--ink-soft);
+  margin-bottom:18px;
+}
+.start-title{
+  font-family:'Fraunces',serif;
+  font-weight:500;
+  font-size:clamp(30px,5.5vw,52px);
+  line-height:1.1;
+  margin:0 0 14px;
+  max-width:18ch;
+}
+.start-sub{
+  font-size:16px;
+  color:var(--ink-soft);
+  max-width:40ch;
+  line-height:1.55;
+  margin:0 0 36px;
+}
+.fork-mark{ width:60px;height:42px; margin-bottom:26px; }
+.lang-row{ display:flex; gap:16px; }
+.lang-btn{
+  font-family:'Fraunces',serif;
+  font-weight:700;
+  font-size:22px;
+  color:var(--ink);
+  border:none;
+  padding:22px 40px;
+  border-radius:999px;
+  cursor:pointer;
+  min-width:180px;
+}
+.lang-btn:active{transform:scale(0.97);}
+.lang-btn.a{background:var(--a-tint);}
+.lang-btn.b{background:var(--b-tint);}
+.lang-flag{ display:block; font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink-soft); margin-bottom:6px; }
+
+/* ---------- question screen ---------- */
+.q-head{ text-align:center; margin-bottom:22px; }
+.q-label{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:12px;
+  letter-spacing:0.08em;
+  text-transform:uppercase;
+  color:var(--ink-soft);
+}
+.q-question{
+  font-family:'Fraunces',serif;
+  font-weight:500;
+  font-size:clamp(24px,3.8vw,36px);
+  margin:8px 0 0;
+}
+.option-grid{
+  flex:1;
+  display:flex;
+  gap:16px;
+  min-height:0;
+}
+.option-btn{
+  flex:1;
+  border:none;
+  border-radius:var(--radius);
+  padding:5vh 30px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:flex-start;
+  text-align:left;
+  cursor:pointer;
+  transition:transform .15s ease;
+  font-family:'Inter',sans-serif;
+}
+.option-btn:active{transform:scale(0.98);}
+.option-btn.c0{background:var(--a-tint);}
+.option-btn.c1{background:var(--b-tint);}
+.option-btn.c2{background:var(--c-tint);}
+.option-btn.c3{background:var(--d-tint);}
+.option-dot{
+  width:16px;height:16px;
+  border-radius:50%;
+  margin-bottom:16px;
+  flex-shrink:0;
+}
+.option-btn.c0 .option-dot{background:var(--a-color);}
+.option-btn.c1 .option-dot{background:var(--b-color);}
+.option-btn.c2 .option-dot{background:var(--c-color);}
+.option-btn.c3 .option-dot{background:var(--d-color);}
+.option-label{
+  font-family:'Fraunces',serif;
+  font-weight:700;
+  font-size:clamp(26px,3.8vw,42px);
+  line-height:1.1;
+  margin:0 0 12px;
+  color:var(--ink);
+}
+.option-desc{
+  font-size:16px;
+  font-weight:500;
+  color:var(--ink-soft);
+  line-height:1.5;
+  margin:0;
+  max-width:28ch;
+}
+
+/* ---------- result screen ---------- */
+#screen-result{justify-content:flex-start;}
+.result-eyebrow{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:12px;
+  letter-spacing:0.08em;
+  text-transform:uppercase;
+  color:var(--ink-soft);
+  text-align:center;
+  margin-bottom:10px;
+}
+.result-title{
+  font-family:'Fraunces',serif;
+  font-weight:600;
+  font-size:clamp(28px,4.6vw,42px);
+  text-align:center;
+  margin:0 0 14px;
+}
+.result-note{
+  text-align:center;
+  font-size:15px;
+  font-weight:600;
+  color:var(--b-color);
+  max-width:480px;
+  margin:0 auto 26px;
+  line-height:1.5;
+}
+.match-list{
+  max-width:640px;
+  width:100%;
+  margin:0 auto;
+  flex:1;
+  overflow-y:auto;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+.match-card{
+  background:var(--paper);
+  border-radius:18px;
+  padding:22px 26px;
+}
+.match-name{ font-family:'Fraunces',serif; font-weight:600; font-size:20px; }
+.match-desc{ font-size:14px; color:var(--ink-soft); margin-top:4px; }
+
+.staff-card{
+  max-width:520px;
+  margin:0 auto;
+  text-align:center;
+  background:var(--paper);
+  border-radius:24px;
+  padding:48px 34px;
+  flex-shrink:0;
+}
+.staff-emoji{ font-size:42px; margin-bottom:18px; }
+.staff-title{ font-family:'Fraunces',serif; font-weight:600; font-size:clamp(24px,4vw,32px); margin:0 0 14px; }
+.staff-desc{ font-size:16px; color:var(--ink-soft); line-height:1.6; margin:0; }
+
+.result-actions{ text-align:center; margin-top:30px; }
+.btn-ghost{
+  font-family:'Inter',sans-serif;
+  font-weight:600;
+  font-size:16px;
+  color:var(--paper);
+  background:var(--ink);
+  border:none;
+  padding:16px 36px;
+  border-radius:999px;
+  cursor:pointer;
+}
+
+/* ---------- staff overlay ---------- */
+.overlay{
+  position:fixed; inset:0;
+  background:rgba(29,36,28,0.55);
+  display:none;
+  align-items:center;
+  justify-content:center;
+  padding:24px;
+  z-index:50;
+}
+.overlay.active{display:flex;}
+.overlay-card{
+  background:var(--paper);
+  border-radius:20px;
+  padding:32px 28px;
+  max-width:420px;
+  width:100%;
+  user-select:text;
+  -webkit-user-select:text;
+}
+.overlay-card h3{ font-family:'Fraunces',serif; font-weight:600; font-size:22px; margin:0 0 6px; }
+.overlay-card p{ font-size:14px; color:var(--ink-soft); line-height:1.5; margin:0 0 18px; }
+.field-label{
+  display:block;
+  font-family:'IBM Plex Mono',monospace;
+  font-size:11px;
+  letter-spacing:0.06em;
+  text-transform:uppercase;
+  color:var(--ink-soft);
+  margin-bottom:6px;
+}
+.text-input{
+  display:block;
+  width:100%;
+  font-family:'Inter',sans-serif;
+  font-size:14px;
+  color:var(--ink);
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:12px 14px;
+  margin-bottom:10px;
+  background:var(--bg);
+}
+.overlay-divider{
+  text-align:center;
+  font-size:12px;
+  color:var(--ink-soft);
+  margin:14px 0;
+  font-family:'IBM Plex Mono',monospace;
+}
+.file-label{
+  display:block;
+  width:100%;
+  text-align:center;
+  font-family:'Inter',sans-serif;
+  font-weight:700;
+  font-size:15px;
+  color:var(--paper);
+  background:var(--ink);
+  border:none;
+  border-radius:999px;
+  padding:14px;
+  cursor:pointer;
+  margin-bottom:14px;
+}
+.file-label-secondary{
+  display:block;
+  text-align:center;
+  font-family:'Inter',sans-serif;
+  font-weight:600;
+  font-size:14px;
+  color:var(--ink);
+  background:transparent;
+  border:1px solid var(--line);
+  border-radius:999px;
+  padding:13px;
+  cursor:pointer;
+  margin-bottom:14px;
+}
+.overlay-status{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:12.5px;
+  color:var(--ink-soft);
+  background:var(--bg);
+  border-radius:12px;
+  padding:12px 14px;
+  margin-bottom:18px;
+  white-space:pre-wrap;
+}
+.overlay-close{
+  display:block;
+  width:100%;
+  text-align:center;
+  font-family:'Inter',sans-serif;
+  font-weight:500;
+  font-size:14px;
+  color:var(--ink);
+  background:transparent;
+  border:1px solid var(--line);
+  border-radius:999px;
+  padding:12px;
+  cursor:pointer;
+}
+
+@media (max-width:700px){
+  .option-grid{flex-direction:column;}
+  .lang-row{flex-direction:column;width:100%;max-width:280px;}
+  .lang-btn{width:100%;}
+}
+</style>
+</head>
+<body>
+
+<div class="stage">
+
+  <div id="screen-start" class="screen active">
+    <button class="gear-btn" onclick="openStaffPanel()" title="Voorraad laden (personeel)">&#9881;</button>
+    <div class="start-eyebrow">Green Guys</div>
+    <svg class="fork-mark" viewBox="0 0 64 44" fill="none">
+      <path d="M32 44V22" stroke="#1D241C" stroke-width="2"/>
+      <path d="M32 22C32 22 8 14 8 2" stroke="#1F6F64" stroke-width="2"/>
+      <path d="M32 22C32 22 56 14 56 2" stroke="#C1791F" stroke-width="2"/>
+    </svg>
+    <h1 class="start-title">Welk product past bij jou?<br>Which product suits you?</h1>
+    <p class="start-sub">Kies je taal om te beginnen. &middot; Choose your language to start.</p>
+    <div class="lang-row">
+      <button class="lang-btn a" onclick="chooseLang('nl')"><span class="lang-flag">1 / 2</span>Nederlands</button>
+      <button class="lang-btn b" onclick="chooseLang('en')"><span class="lang-flag">2 / 2</span>English</button>
+    </div>
+    <div class="stock-status" id="stock-status"></div>
+  </div>
+
+  <div id="screen-question" class="screen">
+    <div class="topbar">
+      <button class="back-btn" id="back-btn" onclick="goBack()">&larr; <span id="back-label"></span></button>
+      <div class="trail" id="trail"></div>
+      <div class="counter" id="counter"></div>
+    </div>
+    <div class="q-head">
+      <div class="q-label" id="q-label"></div>
+      <h2 class="q-question" id="q-question"></h2>
+    </div>
+    <div class="option-grid" id="option-grid"></div>
+  </div>
+
+  <div id="screen-result" class="screen">
+    <div class="result-eyebrow" id="result-eyebrow"></div>
+    <div id="result-body"></div>
+    <div class="result-actions">
+      <button class="btn-ghost" id="restart-btn" onclick="restartQuiz()"></button>
+    </div>
+  </div>
+
+</div>
+
+<div class="overlay" id="staff-overlay">
+  <div class="overlay-card">
+    <h3>Voorraad laden</h3>
+    <p>Koppel je Google Sheet (blijft dan automatisch actueel) of laad handmatig een CSV-bestand. Zie de uitleg onderaan het bestand voor de juiste kolommen en hoe je de Google Sheet-link maakt.</p>
+    <label class="field-label" for="sheet-url-input">Google Sheets CSV-link</label>
+    <input type="text" id="sheet-url-input" class="text-input" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv">
+    <button class="file-label" onclick="loadFromSheet()">Laden vanaf Google Sheet</button>
+    <div class="overlay-divider">of</div>
+    <label class="file-label-secondary" for="csv-input">Kies CSV-bestand handmatig&hellip;</label>
+    <input type="file" id="csv-input" accept=".csv,.txt" style="display:none" onchange="handleFile(event)">
+    <div class="overlay-status" id="overlay-status">Nog geen voorraadbestand geladen.</div>
+    <button class="overlay-close" onclick="closeStaffPanel()">Sluiten</button>
+  </div>
+</div>
+
+<script>
+
+/* ====================================================================
+   I18N — teksten per taal. Zie uitleg onderaan dit bestand om
+   vragen/opties aan te passen.
+   ==================================================================== */
+
+const I18N = {
+  nl: {
+    stepLabel: "Stap",
+    of: "van",
+    back: "Terug",
+    steps: {
+      vorm: {
+        label: "Vorm",
+        question: "Hoe wil je het gebruiken?",
+        options: [
+          { code:"roll",    text:"Zelf draaien", desc:"Losse wiet of hasj — jij bepaalt de hoeveelheid." },
+          { code:"preroll", text:"Voor-gedraaid", desc:"Kant-en-klare joint, geen gedoe." },
+          { code:"edible",  text:"Eetbaar", desc:"Een edible, niet om te roken." }
+        ]
+      },
+      effect: {
+        label: "Effect",
+        question: "Welk gevoel zoek je?",
+        options: [
+          { code:"sativa", text:"Sativa", desc:"High & Euforisch — energiek, sociaal, opgewekt" },
+          { code:"indica", text:"Indica", desc:"Stoned & Ontspannen — rustig, chill, zwaar in het lijf" },
+          { code:"hybrid", text:"Hybride", desc:"Er tussenin — een beetje van beide" }
+        ]
+      },
+      sterkte: {
+        label: "Sterkte",
+        question: "Hoe sterk mag het zijn?",
+        options: [
+          { code:"light",   text:"Licht", desc:"Zacht en instapvriendelijk" },
+          { code:"medium",  text:"Gemiddeld", desc:"Prettig in balans" },
+          { code:"strong",  text:"Sterk", desc:"Stevig en krachtig effect" },
+          { code:"extreme", text:"Extreem", desc:"Alleen voor de echte kenner" }
+        ]
+      }
+    },
+    result: {
+      eyebrow: "Onze aanbeveling",
+      title: "Dit past bij jou",
+      edibleTitle: "Beschikbare edibles",
+      edibleNote: "Vraag een medewerker bij de kassa naar de sterkte.",
+      staffTitle: "Even geen match",
+      staffDesc: "Deze precieze combinatie hebben we nu niet op voorraad. Vraag een medewerker bij de kassa — die helpt je graag verder!",
+      restart: "Opnieuw beginnen"
+    }
+  },
+  en: {
+    stepLabel: "Step",
+    of: "of",
+    back: "Back",
+    steps: {
+      vorm: {
+        label: "Form",
+        question: "How do you want to use it?",
+        options: [
+          { code:"roll",    text:"Roll your own", desc:"Loose weed or hash — you decide the amount." },
+          { code:"preroll", text:"Pre-rolled", desc:"Ready-made joint, no hassle." },
+          { code:"edible",  text:"Edible", desc:"An edible, not for smoking." }
+        ]
+      },
+      effect: {
+        label: "Effect",
+        question: "What feeling are you after?",
+        options: [
+          { code:"sativa", text:"Sativa", desc:"High & Euphoric — energetic, social, uplifting" },
+          { code:"indica", text:"Indica", desc:"Stoned & Relaxed — calm, chill, heavy-bodied" },
+          { code:"hybrid", text:"Hybrid", desc:"Somewhere in between — a bit of both" }
+        ]
+      },
+      sterkte: {
+        label: "Strength",
+        question: "How strong should it be?",
+        options: [
+          { code:"light",   text:"Light", desc:"Gentle, easy to start with" },
+          { code:"medium",  text:"Medium", desc:"Nicely balanced" },
+          { code:"strong",  text:"Strong", desc:"Bold and powerful effect" },
+          { code:"extreme", text:"Extreme", desc:"For the true connoisseur only" }
+        ]
+      }
+    },
+    result: {
+      eyebrow: "Our recommendation",
+      title: "This suits you",
+      edibleTitle: "Available edibles",
+      edibleNote: "Ask a staff member at the counter about the strength.",
+      staffTitle: "No match right now",
+      staffDesc: "We don't have this exact combination in stock at the moment. Please ask a staff member at the counter — they'll gladly help you further!",
+      restart: "Start over"
+    }
+  }
+};
+
+/* STAFF: hier staat de Green Guys voorraad-Sheet ingesteld (via de
+   "Publiceren op internet"-link — de betrouwbaarste vorm), zodat de
+   tool 'm bij elke opening automatisch probeert te laden. De tool zet
+   deze link zelf om naar een CSV-exportlink (zie normalizeSheetUrl
+   hieronder). Leeg maken kan ook — dan plak je zelf een link in het
+   tandwiel-paneel. Zie de uitleg onderaan dit bestand voor meer info. */
+let SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTiXNFs9DmYspqXd1gZjWpb0SiHzJHiiYWAtroM9VvNtQ2_qRE2MCyU90lP47BDqHWh29bblxcNarat/pubhtml";
+
+/* ====================================================================
+   State
+   ==================================================================== */
+
+let lang = 'nl';
+let flowSteps = ['vorm', 'effect', 'sterkte'];   // default (optimistic) path, for a correct step-counter; edibles skip the last two at answer-time
+let stepIndex = 0;          // index into flowSteps
+let answers = {};
+let PRODUCTS = [];          // loaded from CSV/Google Sheet, see bottom of file for format
+
+/* ====================================================================
+   Screens
+   ==================================================================== */
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function chooseLang(l){
+  lang = l;
+  flowSteps = ['vorm', 'effect', 'sterkte'];
+  stepIndex = 0;
+  answers = {};
+  showScreen('screen-question');
+  renderQuestion();
+}
+
+function totalSteps(){ return flowSteps.length + 1; } // +1 for the language step
+
+function renderTrail(){
+  const trail = document.getElementById('trail');
+  trail.innerHTML = '';
+  for (let i = 0; i < totalSteps(); i++){
+    const dot = document.createElement('div');
+    dot.className = 'trail-dot';
+    const current = i === stepIndex + 1; // +1 because language was step 0
+    if (current) dot.classList.add('current');
+    else if (i <= stepIndex) dot.classList.add('done');
+    trail.appendChild(dot);
+  }
+}
+
+function renderQuestion(){
+  const t = I18N[lang];
+  const key = flowSteps[stepIndex];
+  const step = t.steps[key];
+
+  document.getElementById('q-label').textContent = step.label;
+  document.getElementById('q-question').textContent = step.question;
+  document.getElementById('counter').textContent = t.stepLabel + ' ' + (stepIndex + 2) + ' ' + t.of + ' ' + totalSteps();
+  document.getElementById('back-label').textContent = t.back;
+  document.getElementById('back-btn').style.visibility = 'visible';
+  renderTrail();
+
+  const grid = document.getElementById('option-grid');
+  grid.innerHTML = '';
+  step.options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn c' + i;
+    btn.innerHTML = '<span class="option-dot"></span><p class="option-label">' + opt.text + '</p><p class="option-desc">' + (opt.desc || '') + '</p>';
+    btn.onclick = () => selectOption(key, opt.code);
+    grid.appendChild(btn);
+  });
+}
+
+function selectOption(key, code){
+  answers[key] = code;
+
+  if (key === 'vorm'){
+    if (code === 'edible'){
+      // Edibles: sla de effect- en sterktevraag over, ga direct naar het resultaat.
+      showResult();
+      return;
+    }
+    flowSteps = ['vorm', 'effect', 'sterkte'];
+  }
+
+  if (stepIndex < flowSteps.length - 1){
+    stepIndex++;
+    renderQuestion();
+  } else {
+    showResult();
+  }
+}
+
+function goBack(){
+  if (stepIndex === 0){
+    showScreen('screen-start');
+  } else {
+    stepIndex--;
+    renderQuestion();
+  }
+}
+
+function showResult(){
+  const t = I18N[lang];
+  document.getElementById('result-eyebrow').textContent = t.result.eyebrow;
+  document.getElementById('restart-btn').textContent = t.result.restart;
+
+  const isEdible = answers.vorm === 'edible';
+  const matches = isEdible
+    ? PRODUCTS.filter(p => p.beschikbaar && p.vorm === 'edible')
+    : PRODUCTS.filter(p =>
+        p.beschikbaar &&
+        p.vorm === answers.vorm &&
+        p.effect === answers.effect &&
+        p.sterkte === answers.sterkte
+      );
+
+  const body = document.getElementById('result-body');
+
+  if (matches.length > 0){
+    let html = '<h2 class="result-title">' + (isEdible ? t.result.edibleTitle : t.result.title) + '</h2>';
+    if (isEdible) html += '<p class="result-note">' + t.result.edibleNote + '</p>';
+    html += '<div class="match-list">';
+    matches.forEach(p => {
+      html += '<div class="match-card"><div class="match-name">' + escapeHtml(p.naam) + '</div>' +
+        (p.beschrijving ? '<div class="match-desc">' + escapeHtml(p.beschrijving) + '</div>' : '') + '</div>';
+    });
+    html += '</div>';
+    body.innerHTML = html;
+  } else {
+    body.innerHTML = '<div class="staff-card"><div class="staff-emoji">&#128075;</div>' +
+      '<p class="staff-title">' + t.result.staffTitle + '</p>' +
+      '<p class="staff-desc">' + t.result.staffDesc + '</p></div>';
+  }
+
+  showScreen('screen-result');
+}
+
+function restartQuiz(){
+  answers = {};
+  flowSteps = ['vorm', 'effect', 'sterkte'];
+  stepIndex = 0;
+  showScreen('screen-start');
+}
+
+function escapeHtml(s){
+  return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ====================================================================
+   Staff panel — laden van het voorraadbestand (CSV, geëxporteerd
+   vanuit Excel). Bedoeld voor personeel, niet voor klanten.
+   ==================================================================== */
+
+function openStaffPanel(){
+  document.getElementById('staff-overlay').classList.add('active');
+}
+function closeStaffPanel(){
+  document.getElementById('staff-overlay').classList.remove('active');
+}
+
+function handleFile(evt){
+  const file = evt.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      PRODUCTS = parseProductsCSV(reader.result);
+      applyLoadStatus(PRODUCTS.length + ' producten geladen (' + productsBeschikbaar() + ' beschikbaar)\nBron: bestand ' + file.name);
+    } catch (e){
+      document.getElementById('overlay-status').textContent = 'Kon het bestand niet lezen. Controleer of het een geldig CSV-bestand is.\n\n' + e;
+    }
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function loadFromSheet(){
+  const raw = document.getElementById('sheet-url-input').value.trim();
+  if (!raw){
+    document.getElementById('overlay-status').textContent = 'Vul eerst een Google Sheets-link in.';
+    return;
+  }
+  SHEET_CSV_URL = raw;
+  fetchSheet(raw);
+}
+
+/* Zet een normale Google Sheets-link (bv. de "Kopieer link"/"Delen"-link
+   die je bij het delen van de Sheet krijgt, met /edit erin) automatisch
+   om naar een CSV-exportlink. Is de link al een CSV-link (bv. via
+   "Publiceren op internet"), dan wordt hij ongewijzigd gebruikt. */
+function normalizeSheetUrl(url){
+  if (/output=csv/.test(url)) return url;
+
+  // "Publiceren op internet"-link (pubhtml of pub), herkenbaar aan /d/e/.
+  // Dit is de betrouwbaarste vorm — gewoon achter "pub" output=csv zetten.
+  const pubMatch = url.match(/\/spreadsheets\/d\/e\/([a-zA-Z0-9_-]+)\/pub/);
+  if (pubMatch){
+    const pubId = pubMatch[1];
+    const pubGidMatch = url.match(/[?&]gid=(\d+)/);
+    let pubUrl = 'https://docs.google.com/spreadsheets/d/e/' + pubId + '/pub?output=csv';
+    if (pubGidMatch) pubUrl += '&gid=' + pubGidMatch[1];
+    return pubUrl;
+  }
+
+  // Gewone deel-/edit-link.
+  const idMatch = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  if (!idMatch) return url;
+  const id = idMatch[1];
+  // Alleen een gid meesturen als de link er zelf een noemt (bv. omdat je
+  // op een specifiek tabblad stond toen je de link kopieerde). Zonder gid
+  // pakt Google zelf het eerste/actieve tabblad — een geraden "gid=0" is
+  // NIET hetzelfde en gaf bij het testen een 400-fout voor een sheet
+  // waarvan het eerste tabblad toevallig een ander gid heeft.
+  const gidMatch = url.match(/[?#&]gid=(\d+)/);
+  let exportUrl = 'https://docs.google.com/spreadsheets/d/' + id + '/export?format=csv';
+  if (gidMatch) exportUrl += '&gid=' + gidMatch[1];
+  return exportUrl;
+}
+
+function fetchSheet(rawUrl){
+  const url = normalizeSheetUrl(rawUrl);
+  document.getElementById('overlay-status').textContent = 'Laden vanaf Google Sheet…';
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  fetch(url, { signal: controller.signal, cache: 'no-store' })
+    .then(res => {
+      clearTimeout(timeout);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.text();
+    })
+    .then(text => {
+      // Als Google een inlog-/toestemmingspagina teruggeeft (bv. omdat de
+      // Sheet niet voor iedereen-met-link zichtbaar is), krijgen we HTML
+      // terug in plaats van CSV — dat vangen we hier expliciet af.
+      if (/^\s*<(!doctype|html)/i.test(text)){
+        throw new Error('Kreeg een inlog-/webpagina terug in plaats van een CSV-bestand.');
+      }
+      PRODUCTS = parseProductsCSV(text);
+      applyLoadStatus(PRODUCTS.length + ' producten geladen (' + productsBeschikbaar() + ' beschikbaar)\nBron: Google Sheet' + (url !== rawUrl ? ' (link automatisch omgezet naar CSV-export)' : ''));
+    })
+    .catch(err => {
+      clearTimeout(timeout);
+      document.getElementById('overlay-status').textContent =
+        'Kon de Google Sheet niet laden.\n\n' +
+        'Controleer eerst of de Sheet op "Iedereen met de link kan bekijken" staat ' +
+        '(Delen, rechtsboven in de Sheet). Blijft het mislukken, gebruik dan de ' +
+        'betrouwbaardere route via Bestand > Delen > Publiceren op internet — zie ' +
+        'de uitleg onderaan dit bestand.\n\n' + err;
+    });
+}
+
+function productsBeschikbaar(){
+  return PRODUCTS.filter(p => p.beschikbaar).length;
+}
+
+function applyLoadStatus(prefix){
+  const now = new Date();
+  const stamp = now.toLocaleDateString('nl-NL') + ' ' + now.toLocaleTimeString('nl-NL', {hour:'2-digit', minute:'2-digit'});
+  document.getElementById('overlay-status').textContent = prefix + '\nGeladen op: ' + stamp;
+  updateStockStatus();
+}
+
+function updateStockStatus(){
+  const el = document.getElementById('stock-status');
+  if (PRODUCTS.length === 0){
+    el.textContent = '';
+    return;
+  }
+  const beschikbaarCount = PRODUCTS.filter(p => p.beschikbaar).length;
+  el.textContent = beschikbaarCount + ' producten beschikbaar';
+}
+
+/* ---------- CSV parsing (geen externe library nodig, werkt offline) ---------- */
+
+function parseCSVRows(text){
+  text = text.replace(/^﻿/, '');
+  const firstLine = (text.split(/\r\n|\n|\r/)[0] || '');
+  const delim = (firstLine.split(';').length > firstLine.split(',').length) ? ';' : ',';
+  const rows = [];
+  let row = [], field = '', inQuotes = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i], next = text[i+1];
+    if (inQuotes){
+      if (c === '"'){
+        if (next === '"'){ field += '"'; i++; } else { inQuotes = false; }
+      } else field += c;
+    } else {
+      if (c === '"') inQuotes = true;
+      else if (c === delim){ row.push(field); field = ''; }
+      else if (c === '\n' || c === '\r'){
+        if (c === '\r' && next === '\n') i++;
+        row.push(field); field = '';
+        if (row.some(x => x.trim() !== '')) rows.push(row);
+        row = [];
+      } else field += c;
+    }
+  }
+  if (field.length || row.length){ row.push(field); if (row.some(x => x.trim() !== '')) rows.push(row); }
+  return rows;
+}
+
+function normHeader(h){ return (h || '').trim().toLowerCase(); }
+
+function stripAccents(s){ return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+
+function norm(s){ return stripAccents((s || '').toLowerCase().trim()); }
+
+function findCol(header, keywords){
+  // Exacte match eerst (belangrijk voor korte kolomnamen zoals "op",
+  // die anders per ongeluk in een andere kolomnaam zouden passen).
+  for (let i = 0; i < header.length; i++){
+    if (keywords.includes(header[i])) return i;
+  }
+  for (let i = 0; i < header.length; i++){
+    for (const k of keywords){
+      if (header[i].startsWith(k)) return i;
+    }
+  }
+  for (let i = 0; i < header.length; i++){
+    for (const k of keywords){
+      if (header[i].includes(k)) return i;
+    }
+  }
+  return -1;
+}
+
+function mapVorm(v){
+  const n = norm(v);
+  if (n.includes('zelf') || n.includes('roll') || n.includes('hasj') || n.includes('hash') || n.includes('wiet') || n.includes('weed')) return 'roll';
+  if (n.includes('voor') || n.includes('pre') || n.includes('joint')) return 'preroll';
+  if (n.includes('eetbaar') || n.includes('edible') || n.includes('space')) return 'edible';
+  return '';
+}
+function mapEffect(v){
+  const n = norm(v);
+  if (n.includes('sativa')) return 'sativa';
+  if (n.includes('indica')) return 'indica';
+  if (n.includes('hybri')) return 'hybrid';
+  return '';
+}
+function mapSterkte(v){
+  const n = norm(v);
+  if (n.includes('extreem') || n.includes('extreme')) return 'extreme';
+  if (n.includes('gemiddeld') || n.includes('medium') || n.includes('mellow') || n.includes('normaal')) return 'medium';
+  if (n.includes('sterk') || n.includes('strong') || n.includes('heavy')) return 'strong';
+  if (n.includes('licht') || n.includes('light')) return 'light';
+  return '';
+}
+function mapSoldOut(v){
+  // "Op" (= uitverkocht): Ja betekent uitverkocht, Nee betekent op voorraad.
+  // Veilig standaardgedrag: leeg of onherkenbaar wordt behandeld als
+  // uitverkocht (dus verborgen) — een product moet dus expliciet "Nee"
+  // hebben staan om als beschikbaar getoond te worden.
+  const n = norm(v);
+  if (['nee','no','n','0','false','onwaar'].includes(n)) return false;
+  return true;
+}
+
+function parseProductsCSV(text){
+  const rows = parseCSVRows(text);
+  if (!rows.length) return [];
+  const header = rows[0].map(normHeader);
+  const idx = {
+    naam: findCol(header, ['naam', 'name', 'product']),
+    vorm: findCol(header, ['vorm', 'form', 'type']),
+    effect: findCol(header, ['effect']),
+    sterkte: findCol(header, ['sterkte', 'strength']),
+    op: findCol(header, ['op', 'uitverkocht', 'sold out', 'soldout']),
+    beschrijving: findCol(header, ['beschrijving', 'omschrijving', 'description'])
+  };
+  const products = [];
+  for (let r = 1; r < rows.length; r++){
+    const row = rows[r];
+    const get = (i) => (i >= 0 && row[i] !== undefined) ? row[i].trim() : '';
+    const naam = get(idx.naam);
+    if (!naam) continue;
+    products.push({
+      naam,
+      vorm: mapVorm(get(idx.vorm)),
+      effect: mapEffect(get(idx.effect)),
+      sterkte: mapSterkte(get(idx.sterkte)),
+      beschikbaar: !mapSoldOut(get(idx.op)),
+      beschrijving: get(idx.beschrijving)
+    });
+  }
+  return products;
+}
+
+/* ---------- init: vul het link-veld en laad automatisch als er een
+   Google Sheet-link is ingesteld ---------- */
+document.getElementById('sheet-url-input').value = SHEET_CSV_URL;
+if (SHEET_CSV_URL) fetchSheet(SHEET_CSV_URL);
+
+</script>
+</body>
+</html>
+
+<!--
+====================================================================
+UITLEG — HOE WERKT DIT BESTAND EN HOE HOU JE HET UP-TO-DATE?
+====================================================================
+
+DE VRAGEN
+Na de taalkeuze vraagt de tool eerst Vorm (zelf draaien /
+voor-gedraaid / eetbaar). Kiest de klant "Eetbaar", dan slaat de
+tool de Effect- en Sterkte-vraag automatisch over — die combinatie
+(high/stoned/ertussenin, licht/gemiddeld/sterk/extreem) wordt bij
+edibles niet gevraagd. In plaats daarvan toont het resultaatscherm
+meteen alle beschikbare edibles, met de tekst "Vraag een
+medewerker bij de kassa naar de sterkte" — dat gesprek aan de
+kassa is voor edibles belangrijker dan bij roken, omdat de sterkte
+per stuk sterk kan verschillen en het effect vertraagd optreedt.
+Bij "Zelf draaien" of "Voor-gedraaid" doorloopt de klant wel alle
+drie de vragen: Vorm, Effect (Sativa / Indica / Hybride — deze
+namen staan nu groot bovenaan de knop, met de stemming als
+toelichting eronder) en Sterkte (Licht / Gemiddeld / Sterk /
+Extreem — vier opties).
+De teksten staan in het I18N-blok bovenaan de <script>, per taal
+(nl/en) — pas die daar aan als je de bewoording wilt wijzigen. De
+"code" achter elke optie (bv. "roll", "sativa", "light") moet je
+met rust laten, want daarop wordt gematcht met je voorraadbestand.
+
+VOORRAAD KOPPELEN — GOOGLE SHEET (aanbevolen)
+De tool kan zijn voorraad automatisch ophalen uit een Google Sheet,
+zodat je nergens handmatig een bestand hoeft te exporteren of te
+laden — je werkt gewoon in de Sheet en de tool pakt bij het openen
+de laatste versie op. Dit bestand is al ingesteld op de Green Guys
+voorraad-Sheet via een "Publiceren op internet"-link (de link staat
+bij "SHEET_CSV_URL" bovenaan de <script>, en is getest met de
+echte productdata) — onderstaande stappen zijn dus alleen nodig als
+je een nieuwe/andere Sheet wilt koppelen.
+
+OPTIE A — de gewone deel-link (snelst, meestal genoeg)
+  1. Open de Sheet, klik rechtsboven op "Delen" en zet "Algemene
+     toegang" op "Iedereen met de link" (rol: Kijker volstaat).
+  2. Kopieer de link (ziet er ongeveer zo uit:
+     https://docs.google.com/spreadsheets/d/JOUW-ID/edit?usp=sharing).
+  3. Plak die link in het tandwiel-paneel van de tool (rechtsboven
+     op het beginscherm) bij "Google Sheets CSV-link" en klik op
+     "Laden vanaf Google Sheet" — de tool zet 'm zelf om naar een
+     CSV-exportlink. Werkt dit niet (foutmelding), gebruik dan optie B.
+
+OPTIE B — "Publiceren op internet" (betrouwbaarder — dit gebruikt
+de meegeleverde Sheet ook)
+  1. Ga in de Sheet naar Bestand > Delen > Publiceren op internet.
+  2. Kies bij "Koppeling" het juiste tabblad (niet "Hele document")
+     en bij het tweede keuzemenu "Kommagescheiden waarden (.csv)"
+     — of laat het op de standaard HTML-weergave staan, dat werkt
+     ook: de link eindigt dan op "/pubhtml" in plaats van
+     "/pub?output=csv", en de tool herkent en zet 'm automatisch om.
+  3. Klik op Publiceren en kopieer de link die verschijnt.
+  4. Plak die link in het tandwiel-paneel, net als bij optie A.
+
+Wil je dat de tool een link bij elke opening automatisch oppakt,
+zonder dat iemand hem opnieuw hoeft te plakken? Zoek in dit bestand
+naar "let SHEET_CSV_URL = " (helemaal aan het begin van de
+<script>) en zet die link daar tussen de aanhalingstekens.
+
+Let op: zowel optie A als optie B maakt die ene Sheet-link voor
+iedereen met de link zichtbaar (nodig omdat de tool 'm zonder in te
+loggen moet kunnen ophalen). Voor een productlijst met namen en
+categorieën is dat in de praktijk hetzelfde als een menukaart — zet
+er dus geen andere, gevoelige tabbladen of gegevens in dezelfde
+Sheet bij.
+
+VOORRAAD LADEN — HANDMATIG VIA CSV (reserve, bv. zonder wifi)
+Werkt de Google Sheet-koppeling niet (geen internet, geen Sheet
+opgezet), dan kan hetzelfde ook handmatig via een CSV-bestand:
+houd je assortiment bij in Excel en exporteer 'm met één klik naar
+CSV zodra je 'm wilt bijwerken:
+
+  Excel: Bestand > Opslaan als > CSV UTF-8 (Comma delimited) (*.csv)
+
+Tik op het tandwiel-icoon rechtsboven op het beginscherm en kies
+"Kies CSV-bestand handmatig…". De tool leest het volledig lokaal in
+de browser in, zonder internet nodig te hebben.
+
+VERWACHTE KOLOMMEN (zowel voor de Google Sheet als het CSV-bestand)
+- Naam        : productnaam zoals klanten die kennen
+- Vorm        : "Zelf draaien" / "Voor-gedraaid" / "Eetbaar"
+- Effect      : "Sativa" / "Indica" / "Hybride" (bij edibles genegeerd)
+- Sterkte     : "Licht" / "Gemiddeld" / "Sterk" / "Extreem" (bij
+                edibles genegeerd)
+- Op          : "Ja" = uitverkocht, "Nee" = op voorraad. Let op: dit
+                is het omgekeerde van een "beschikbaar"-kolom — hier
+                betekent "Ja" dus juist NIET tonen. Veilig standaard-
+                gedrag: leeg of iets anders dan exact "Nee" wordt
+                behandeld als uitverkocht (dus verborgen). Een
+                product moet dus expliciet "Nee" hebben staan om als
+                optie naar voren te komen.
+- Beschrijving (optioneel) : korte toelichting, komt op het
+                resultaatscherm te staan
+
+Geen prijs-kolom (bewust weggelaten, komt niet op het resultaatscherm
+te staan). De tool herkent deze kolommen op naam (hoofdlettergevoelig
+maakt niet uit) en is tolerant voor kleine schrijfvarianten (bv.
+"hybrid" werkt ook voor "Hybride", "pre-roll" ook voor "Voor-
+gedraaid"). Volgorde van de kolommen maakt niet uit, extra kolommen
+worden genegeerd. Bij edibles hoeven Effect en Sterkte niet ingevuld
+te zijn — de tool vraagt er toch niet naar bij die categorie.
+
+GEEN MATCH
+Heeft geen enkel beschikbaar product de exacte combinatie die de
+klant koos (of, bij edibles, is er geen enkele beschikbare edible)?
+Dan toont de tool automatisch het scherm "Even geen match" met het
+verzoek een medewerker bij de kassa te vragen — er hoeft dus niets
+speciaals ingesteld te worden voor die situatie.
+
+Zonder geladen voorraad (bv. bij het eerste gebruik 's ochtends,
+voordat de Google Sheet of het CSV-bestand geladen is) gedraagt de
+tool zich hetzelfde: elke vraag leidt dan naar "Even geen match",
+met de vraag naar een medewerker te gaan. Onderaan het beginscherm
+zie je daarom een klein statusregeltje ("X producten beschikbaar")
+zodat personeel in één oogopslag ziet of de voorraad van vandaag al
+geladen is.
+====================================================================
+-->
